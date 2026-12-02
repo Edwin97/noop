@@ -64,4 +64,29 @@ final class ConnectionTestModeEmissionTests: XCTestCase {
         router.handle(frame: realtimeFrame())   // same type → no second emit
         XCTAssertEqual(connectionLines(live).count, 1, "the type-transition guard must throttle the flood")
     }
+
+    func testWhoop5LiveHeartRateRepliesAreLoggedOnlyInConnectionTestMode() {
+        let live = LiveState()
+        let router = FrameRouter(state: live)
+        router.family = .whoop5
+        let opcode = WhoopCommand.toggleRealtimeHR.rawValue
+        let reply = puffinCommandFrame(cmd: opcode, seq: 14, type: 36)
+        router.handle(frame: reply)
+        XCTAssertTrue(connectionLines(live).isEmpty)
+
+        TestCentre.activate(.connection)
+        defer { TestCentre.deactivate(.connection) }
+        router.handle(frame: reply)
+        router.handle(frame: puffinCommandFrame(cmd: opcode, seq: 15,
+                                                type: UInt8(PuffinPacketType.puffinCommandResponse)))
+        var damagedReply = puffinCommandFrame(cmd: opcode, seq: 16, type: 36)
+        damagedReply[damagedReply.count - 1] ^= 1
+        router.handle(frame: damagedReply)
+        router.handle(frame: puffinCommandFrame(cmd: WhoopCommand.getClock.rawValue, seq: 17, type: 36))
+
+        let replies = connectionLines(live).filter { $0.contains("liveHR strap response") }
+        XCTAssertEqual(replies.count, 2)
+        XCTAssertTrue(replies.contains { $0.contains("replySeq=14") })
+        XCTAssertTrue(replies.contains { $0.contains("replySeq=15") })
+    }
 }

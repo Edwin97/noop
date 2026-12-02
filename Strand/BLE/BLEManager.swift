@@ -2451,6 +2451,10 @@ public final class BLEManager: NSObject, ObservableObject {
             seq = seq &+ 1
             let frame = puffinCommandFrame(cmd: puffinCmd, seq: seq, payload: puffinPayload)
             p.writeValue(Data(frame), for: ch, type: writeType)
+            if command == .toggleRealtimeHR, TestCentre.active(.connection) {
+                state.append(log: "liveHR command queued seq=\(seq) payload=\(hex(puffinPayload))",
+                             domain: .connection)
+            }
             let cmdNote = isHaptics ? " cmd=0x13" : ""
             if command == .historicalDataResult {
                 historicalAckLogCounter += 1

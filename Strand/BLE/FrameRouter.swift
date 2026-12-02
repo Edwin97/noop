@@ -131,6 +131,12 @@ public final class FrameRouter {
             }
 
         case "COMMAND_RESPONSE":
+            // A valid reply is evidence that the strap answered. Live samples are observed separately.
+            if family == .whoop5, parsed.cmdName?.hasPrefix("TOGGLE_REALTIME_HR(") == true,
+               TestCentre.active(.connection) {
+                let replySequence = parsed.seq.map { String($0) } ?? "unknown"
+                state.append(log: "liveHR strap response replySeq=\(replySequence)", domain: .connection)
+            }
             if let pct = parsed.parsed["battery_pct"]?.doubleValue {
                 state.setBattery(pct)
             }
